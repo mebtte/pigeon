@@ -14,7 +14,7 @@ use tokio_util::io::ReaderStream;
 
 use crate::store::is_share_code;
 
-use super::{ShareOptions, progress::UploadProgress};
+use super::{ShareOptions, progress::Progress};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -104,7 +104,7 @@ impl Client {
             form = form.text("password", password.clone());
         }
         let file = tokio::fs::File::from_std(file).take(size);
-        let mut progress = UploadProgress::new(size);
+        let mut progress = Progress::upload(size);
         // Count file bytes as the HTTP client pulls them into the multipart body.
         let stream = ReaderStream::new(file).inspect(move |chunk| {
             if let Ok(bytes) = chunk {
