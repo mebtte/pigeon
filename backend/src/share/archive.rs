@@ -1,12 +1,14 @@
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
-    io::{self, Seek},
+    io::{self, Seek, Write},
     path::{Path, PathBuf},
 };
 
 use unicode_normalization::UnicodeNormalization;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+
+use super::progress::Progress;
 
 const MAX_FILENAME_BYTES: usize = 255;
 
@@ -24,6 +26,7 @@ struct Source {
     path: PathBuf,
     name: String,
     directory: bool,
+    file_size: u64,
 }
 
 struct ArchiveEntry {
@@ -103,7 +106,8 @@ impl Source {
         // Remove trailing separators and `.` so a directory symlink is still
         // identified as a symlink when selected as `link/` or `link/.`.
         let mut path: PathBuf = path.components().collect();
-        let directory = directory_kind(&path)?;
+        let metadata = source_metadata(&path)?;
+        let directory = metadata.is_dir();
         if path.file_name().is_none() {
             path = path.canonicalize().map_err(|e| path_error(&path, e))?;
         }
@@ -120,11 +124,12 @@ impl Source {
             path,
             name,
             directory,
+            file_size: if directory { 0 } else { metadata.len() },
         })
     }
 
     fn check_kind(&self) -> io::Result<()> {
-        if directory_kind(&self.path)? == self.directory {
+        if source_metadata(&self.path)?.is_dir() == self.directory {
             Ok(())
         } else {
             Err(path_error(
@@ -140,19 +145,21 @@ impl Source {
     }
 }
 
-fn directory_kind(path: &Path) -> io::Result<bool> {
-    let kind = fs::symlink_metadata(path)
-        .map_err(|e| path_error(path, e))?
-        .file_type();
-    if kind.is_dir() || kind.is_file() {
-        Ok(kind.is_dir())
+fn source_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    let metadata = fs::symlink_metadata(path).map_err(|e| path_error(path, e))?;
+    if metadata.is_dir() || metadata.is_file() {
+        Ok(metadata)
     } else {
         Err(path_error(path, "Expected a regular file or directory"))
     }
 }
 
 fn write_archive(entries: Vec<ArchiveEntry>) -> io::Result<File> {
+    let total = entries.iter().fold(0u64, |total, entry| {
+        total.saturating_add(entry.source.file_size)
+    });
     let mut zip = ZipWriter::new(tempfile::tempfile()?);
+    let mut progress = Progress::compression(total);
     // Use ZIP64 file headers so streamed files can grow beyond 4 GiB.
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
@@ -166,12 +173,35 @@ fn write_archive(entries: Vec<ArchiveEntry>) -> io::Result<File> {
             let mut input = entry.source.open()?;
             zip.start_file(entry.name, options)
                 .map_err(|e| path_error(&entry.source.path, e))?;
-            io::copy(&mut input, &mut zip).map_err(|e| path_error(&entry.source.path, e))?;
+            let mut writer = ArchiveWriter {
+                zip: &mut zip,
+                progress: &mut progress,
+            };
+            io::copy(&mut input, &mut writer).map_err(|e| path_error(&entry.source.path, e))?;
         }
     }
     let mut file = zip.finish().map_err(io::Error::other)?;
     file.rewind()?;
+    progress.finish();
     Ok(file)
+}
+
+struct ArchiveWriter<'a> {
+    zip: &'a mut ZipWriter<File>,
+    progress: &'a mut Progress,
+}
+
+impl Write for ArchiveWriter<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        // Count source bytes accepted by the compressor, including within a large file.
+        let written = self.zip.write(bytes)?;
+        self.progress.advance(written);
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.zip.flush()
+    }
 }
 
 fn schedule(sources: Vec<Source>, parent: &str, pending: &mut Vec<ArchiveEntry>) {

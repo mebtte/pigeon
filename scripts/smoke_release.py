@@ -184,7 +184,7 @@ def check_release(origin):
 
 
 def check_share_cli(binary, origin):
-    def run_share(account, inputs, answers, *, trailing_slash=False):
+    def run_share(account, inputs, answers, *, trailing_slash=False, compression_bytes=None):
         endpoint = f"{origin}{BASE}" + ("/" if trailing_slash else "")
         process = subprocess.run(
             [str(binary), "share", "--endpoint", endpoint, "--user", ":".join(account), "--", *inputs],
@@ -196,6 +196,17 @@ def check_share_cli(binary, origin):
             timeout=30,
         )
         assert process.returncode == 0, process.stderr
+        if compression_bytes is None:
+            assert "Compression progress:" not in process.stderr, process.stderr
+        else:
+            start = process.stderr.find(
+                f"Compression progress: 0% (0 B / {compression_bytes} B,"
+            )
+            finish = process.stderr.find(
+                f"Compression progress: 100% ({compression_bytes} B / {compression_bytes} B,"
+            )
+            upload = process.stderr.find("Uploading ")
+            assert 0 <= start < finish < upload, process.stderr
         links = process.stdout.splitlines()
         if links:
             assert re.search(
@@ -212,9 +223,10 @@ def check_share_cli(binary, origin):
     with tempfile.TemporaryDirectory(prefix="pigeon-share-") as directory:
         root = Path(directory)
         filename = "-测试.txt"
+        nested_payload = b"zip payload"
         (root / filename).write_bytes(PAYLOAD)
         (root / "folder").mkdir()
-        (root / "folder" / "nested.txt").write_bytes(b"zip payload")
+        (root / "folder" / "nested.txt").write_bytes(nested_payload)
 
         assert run_share(CLI_ACCOUNTS[0], [filename], "\n\n\nn\n") == []
         (url,) = run_share(CLI_ACCOUNTS[0], [filename], "\n\n\n\n")
@@ -235,6 +247,7 @@ def check_share_cli(binary, origin):
             [filename, "folder"],
             f"forever\n1\n{SHARE_PASSWORD}\ny\n",
             trailing_slash=True,
+            compression_bytes=len(PAYLOAD) + len(nested_payload),
         )
         assert url_with_password == f"{url}?p={SHARE_PASSWORD}", url_with_password
         path = f"{BASE}/api/shares/{get_share_id(url)}"
@@ -246,7 +259,7 @@ def check_share_cli(binary, origin):
         _, archive = request(origin, extraction["download_url"])
         with ZipFile(BytesIO(archive)) as zipped:
             assert zipped.read(filename) == PAYLOAD
-            assert zipped.read("folder/nested.txt") == b"zip payload"
+            assert zipped.read("folder/nested.txt") == nested_payload
 
 
 def wait_for_server(origin, process=None):
