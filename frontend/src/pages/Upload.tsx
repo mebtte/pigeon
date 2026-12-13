@@ -16,6 +16,7 @@ import { CopyValue } from '../components/CopyValue.tsx';
 import { PigeonArt } from '../components/Brand.tsx';
 import { UploadDrop } from '../components/UploadDrop.tsx';
 import { ShareList } from '../components/ShareList.tsx';
+import { ShareQrCode } from '../components/ShareQrCode.tsx';
 import { formatBytes, formatUploadLimit, makePassword } from '../domain.ts';
 import { shareLinkWithPassword } from '../routes.ts';
 import type { UploadOptions } from '../domain.ts';
@@ -163,6 +164,7 @@ export function Upload({ api, token, onSessionExpired }: {
               <div className="share-result-art"><PigeonArt /></div>
             </header>
             <div className="fields result-fields">
+              <ShareQrCode link={result.url} requiresPassword={Boolean(result.password)} />
               <CopyValue label={t('shareLink')} value={result.url} resetAfterCopy />
               {result.password && <CopyValue label={t('shareLinkWithPassword')} actionLabel={t('copyWithPassword')}
                 value={shareLinkWithPassword(result.url, result.password)} resetAfterCopy />}

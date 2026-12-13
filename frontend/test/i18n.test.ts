@@ -28,3 +28,10 @@ test('translates copy and progress with interpolation', () => {
   assert.equal(translate('zh-Hant', 'copyField', { label: translate('zh-Hant', 'shareLink') }), '複製分享連結');
   assert.equal(translate('en', 'uploading', { progress: 0 }), 'Uploading (0%)');
 });
+
+test('labels the QR button with the selected filename in every language', () => {
+  const file = { filename: 'report.zip' };
+  assert.equal(translate('en', 'showShareQrCode', file), 'Show QR code for report.zip');
+  assert.equal(translate('zh-Hans', 'showShareQrCode', file), '查看 report.zip 的二维码');
+  assert.equal(translate('zh-Hant', 'showShareQrCode', file), '查看 report.zip 的二維碼');
+});

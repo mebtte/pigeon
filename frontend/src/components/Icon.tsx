@@ -11,6 +11,7 @@ const paths = {
   drive: <><path d="m3.3 13 2.1-7a2 2 0 0 1 2-1.4h9.2A2 2 0 0 1 18.5 6l2.2 7"/><rect x="3" y="13" width="18" height="6.5" rx="2"/><path d="M7 16.2h.1m3 0h.1"/></>,
   copy: <><path d="M8 16H6a2.5 2.5 0 0 1-2.5-2.5v-8A2.5 2.5 0 0 1 6 3h8a2.5 2.5 0 0 1 2.5 2.5v2"/><rect x="8" y="8" width="12.5" height="13" rx="2.5"/></>,
   check: <path d="m5 12 4 4L19 6"/>,
+  qr: <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h-3v4m7-7v3m-4 4h4"/>,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12m-8 4v5m4-5v5"/>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
   globe: <><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>,
