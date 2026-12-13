@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { appPath, formatBytes, formatUploadLimit, makePassword, readBootstrap, uploadForm } from '../src/domain.ts';
-import { readRoute, shareLinkWithPassword } from '../src/routes.ts';
+import { readRoute, shareLinkWithPassword, shareQrValue } from '../src/routes.ts';
 
 test('loads the base path from the backend bootstrap', () => {
   const bootstrap = { base_path: '/pigeon/team' };
@@ -45,6 +45,21 @@ test('round-trips encoded share passwords in root and nested hash links', () => 
     assert.deepEqual(readRoute(url.hash), { page: 'sharing', id: shareId, password });
     assert.equal(shareLinkWithPassword(url.href, ''), link);
   }
+});
+
+test('QR codes open the same share page and keep password entry separate', () => {
+  for (const base of ['https://example.com/', 'http://example.com:3000/pigeon/team/']) {
+    const link = base + shareHash;
+    assert.equal(shareQrValue(link), link);
+    const protectedLink = shareLinkWithPassword(link, 'Secret42');
+    assert.equal(shareQrValue(protectedLink), link);
+  }
+});
+
+test('keeps the share link usable when a deployment path exceeds QR capacity', () => {
+  const limit = 'https://example.com/'.padEnd(2331 - shareHash.length - 1, 'x') + '/' + shareHash;
+  assert.equal(shareQrValue(limit), limit);
+  assert.equal(shareQrValue(limit.replace('example', 'examples')), undefined);
 });
 
 test('omits cleared optional upload settings and sends configured values', () => {

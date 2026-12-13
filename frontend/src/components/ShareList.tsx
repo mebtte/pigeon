@@ -16,6 +16,7 @@ import { useBrowserLocale } from '../browserLocale.tsx';
 import type { MessageKey } from '../i18n.ts';
 import { formatBytes } from '../domain.ts';
 import { Icon } from './Icon.tsx';
+import { ShareQrButton } from './ShareQrCode.tsx';
 import { useCopyFeedback } from './useCopyFeedback.ts';
 import './share-list.css';
 
@@ -115,6 +116,7 @@ function ShareRow({ item, onDelete, dateTime }: {
           aria-label={copyLabel} title={copied ? t('copied') : copyLabel}>
           <Icon name={copied ? 'check' : 'copy'} size={18} />
         </IconButton>
+        <ShareQrButton link={link} filename={item.filename} requiresPassword={item.requires_password} />
         <IconButton className="shares-list-delete" color="error" type="button" disabled={deleting}
           onClick={(event) => {
             event.currentTarget.focus();

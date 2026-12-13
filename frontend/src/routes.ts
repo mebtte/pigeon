@@ -25,3 +25,10 @@ export function shareLinkWithPassword(link: string, password: string): string {
   url.hash = `#/s/${id}${query}`;
   return url.href;
 }
+
+export function shareQrValue(link: string): string | undefined {
+  // Scanning a protected share should still prompt the recipient for its password.
+  const url = shareLinkWithPassword(link, '');
+  // Serialized share URLs are ASCII. Level M fits up to 2331 bytes in a QR code.
+  return url.length <= 2331 ? url : undefined;
+}
